@@ -277,3 +277,78 @@ export const updateExpenseSchema = createExpenseSchema.partial();
 
 export type CreateExpenseInput = z.infer<typeof createExpenseSchema>;
 export type UpdateExpenseInput = z.infer<typeof updateExpenseSchema>;
+
+// ─── Schemas de Autenticacao Multi-Perfil & RBAC ─────────────────────────────
+
+export const userRoleSchema = z.enum(["FREELANCER", "CONTRATANTE"], {
+  errorMap: () => ({ message: "Perfil invalido. Escolha FREELANCER ou CONTRATANTE" }),
+});
+
+export const registerSchema = z
+  .object({
+    name: z.string().min(2, "Nome completo deve ter ao menos 2 caracteres").max(120),
+    email: z.string().email("Formato de e-mail invalido"),
+    password: z.string().min(8, "A senha deve ter no minimo 8 caracteres").max(128),
+    role: userRoleSchema,
+    company_name: z.string().max(150).optional(),
+    specialty: z.string().max(120).optional(),
+    pix_key: z.string().max(140).optional(),
+    tax_id: z.string().max(30).optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.role === "CONTRATANTE" && (!data.company_name || data.company_name.trim().length < 2)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Nome da Empresa (Razao Social / Fantasia) e obrigatorio para Empresas Contratantes",
+        path: ["company_name"],
+      });
+    }
+  });
+
+export const loginSchema = z.object({
+  email: z.string().email("Formato de e-mail invalido"),
+  password: z.string().min(6, "A senha deve ter no minimo 6 caracteres"),
+});
+
+export type RegisterInput = z.infer<typeof registerSchema>;
+export type LoginInput = z.infer<typeof loginSchema>;
+
+// ─── Schemas de Demandas (Empresa Contratante) & Propostas (Freelancer) ────
+
+export const createDemandSchema = z.object({
+  title: z.string().min(5, "O titulo da demanda deve ter ao menos 5 caracteres").max(160),
+  description: z.string().min(20, "Descreva o escopo tecnico com ao menos 20 caracteres").max(4000),
+  category: z.string().min(2, "Categoria obrigatoria").max(60),
+  budget: z.number().positive("O orcamento estimado deve ser maior que zero"),
+  deadline: z.string().refine((d) => !isNaN(Date.parse(d)), "Prazo desejado invalido"),
+  required_skills: z.array(z.string().min(1)).min(1, "Informe pelo menos uma habilidade tecnica"),
+});
+
+export const updateDemandSchema = createDemandSchema.partial().extend({
+  status: z.enum(["OPEN", "IN_PROGRESS", "COMPLETED", "CANCELED"]).optional(),
+});
+
+export const createProposalSchema = z.object({
+  demand_id: z.string().min(1, "Identificador da demanda e obrigatorio"),
+  proposed_value: z.number().positive("O valor proposto deve ser maior que zero"),
+  delivery_days: z.number().int().min(1, "Prazo de entrega minimo de 1 dia").max(365),
+  cover_letter: z.string().min(20, "Apresente sua abordagem tecnica com ao menos 20 caracteres").max(3000),
+});
+
+export const submitDeliverableSchema = z.object({
+  deliverable_url: z.string().url("Informe uma URL valida para o entregavel (ex: GitHub, Vercel, Figma)"),
+  submitted_notes: z.string().max(1000).optional(),
+});
+
+export const evaluateDeliverySchema = z.object({
+  contract_id: z.string().min(1, "Contrato obrigatorio"),
+  score: z.number().min(1, "Nota minima e 1.0").max(5, "Nota maxima e 5.0"),
+  comments: z.string().min(10, "Escreva um comentario de ao menos 10 caracteres").max(1500),
+});
+
+export type CreateDemandInput = z.infer<typeof createDemandSchema>;
+export type UpdateDemandInput = z.infer<typeof updateDemandSchema>;
+export type CreateProposalInput = z.infer<typeof createProposalSchema>;
+export type SubmitDeliverableInput = z.infer<typeof submitDeliverableSchema>;
+export type EvaluateDeliveryInput = z.infer<typeof evaluateDeliverySchema>;
+

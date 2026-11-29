@@ -1,3 +1,4 @@
+export type UserRole = "FREELANCER" | "CONTRATANTE";
 export type IntegrationStatus = "ACTIVE" | "INACTIVE" | "ERROR" | "PENDING";
 export type SubscriptionStatus = "ACTIVE" | "CANCELED" | "PAST_DUE" | "TRIALING";
 export type InvoiceStatus = "DRAFT" | "PENDING" | "PAID" | "OVERDUE" | "CANCELED";
@@ -8,16 +9,60 @@ export type SaasBillingStatus = "PENDING" | "PAID" | "FAILED" | "CANCELED";
 export type ExecutionStatus = "PENDING" | "SUCCESS" | "FAILED";
 export type ContractStatus = "ACTIVE" | "COMPLETED" | "CANCELED" | "PENDING_SIGNATURE";
 export type ToneOfVoice = "AMIGAVEL" | "FIRME" | "EXECUTIVO";
+export type DemandStatus = "OPEN" | "IN_PROGRESS" | "COMPLETED" | "CANCELED";
+export type ProposalStatus = "PENDING" | "ACCEPTED" | "REJECTED" | "WITHDRAWN";
 
 export interface User {
   id: string;
   email: string;
   name: string;
+  role: UserRole;
+  company_name?: string;
+  specialty?: string;
+  pix_key?: string;
   billing_paused: boolean;
   current_score: number; // Score geral de reputacao (0.00 a 5.00)
   created_at: string;
   updated_at?: string;
   deleted_at?: string;
+}
+
+export interface AuthUserRecord extends User {
+  password_hash: string;
+}
+
+export interface Demand {
+  id: string;
+  company_id: string;
+  company_name?: string;
+  title: string;
+  description: string;
+  category: string;
+  budget: number;
+  deadline: string;
+  required_skills: string[];
+  status: DemandStatus;
+  proposals_count?: number;
+  created_at: string;
+  updated_at?: string;
+}
+
+export interface Proposal {
+  id: string;
+  demand_id: string;
+  demand_title?: string;
+  freelancer_id: string;
+  freelancer_name?: string;
+  freelancer_specialty?: string;
+  freelancer_score?: number;
+  company_id: string;
+  company_name?: string;
+  proposed_value: number;
+  delivery_days: number;
+  cover_letter: string;
+  status: ProposalStatus;
+  created_at: string;
+  updated_at?: string;
 }
 
 export interface Client {
@@ -36,7 +81,9 @@ export interface Invoice {
   id: string;
   user_id: string;
   client_id: string;
-  // P1-4: client_name removido -- resolver via join com clients[]
+  company_id?: string;
+  contract_id?: string;
+  client_name?: string;
   invoice_number: string;
   status: InvoiceStatus;
   due_date: string;
@@ -121,6 +168,10 @@ export interface Contract {
   id: string;
   user_id: string;
   client_id: string;
+  company_id?: string;
+  demand_id?: string;
+  proposal_id?: string;
+  freelancer_name?: string;
   title: string;
   description?: string;
   contract_value: number; // Precisao decimal(12,2)
@@ -142,11 +193,19 @@ export interface Contract {
 export interface MilestoneEscrow {
   id: string;
   contract_id: string;
+  freelancer_id?: string;
+  company_id?: string;
+  contract_title?: string;
+  client_name?: string;
   title: string;
   amount: number;
-  status: "LOCKED" | "APPROVED" | "RELEASED";
+  status: "LOCKED" | "SUBMITTED" | "APPROVED" | "RELEASED";
   deliverable_url?: string;
+  submitted_notes?: string;
+  submitted_at?: string;
   release_date?: string;
+  tax_provisioned?: number;
+  net_disbursed?: number;
 }
 
 export interface UserProfile {
@@ -172,6 +231,9 @@ export interface UserProfile {
   portfolio_url?: string;
   instagram_url?: string;
   overall_score?: number;
+  company_name?: string;
+  specialty?: string;
+  pix_key?: string;
 }
 
 export interface ProjectFeedback {

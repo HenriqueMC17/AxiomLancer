@@ -8,6 +8,11 @@ export class InMemoryInvoiceRepository implements IInvoiceRepository {
     return state.invoices.filter((inv) => inv.user_id === userId);
   }
 
+  public async listByCompany(companyId: string): Promise<Invoice[]> {
+    const state = Database.getState();
+    return state.invoices.filter((inv) => inv.company_id === companyId);
+  }
+
   public async findById(id: string): Promise<Invoice | null> {
     const state = Database.getState();
     const found = state.invoices.find((inv) => inv.id === id);

@@ -7,7 +7,9 @@
  */
 export interface IContractRepository {
   listByUser(userId: string): Promise<Contract[]>;
+  listByCompany?(companyId: string): Promise<Contract[]>;
   findById(id: string, userId: string): Promise<Contract | null>;
+  findByIdGlobal?(id: string): Promise<Contract | null>;
   create(contract: Contract): Promise<Contract>;
   update(id: string, userId: string, data: Partial<Contract>): Promise<Contract | null>;
   delete(id: string, userId: string): Promise<boolean>;

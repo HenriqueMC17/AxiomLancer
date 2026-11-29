@@ -90,6 +90,9 @@ export class ContractService {
     if (!current) {
       throw new NotFoundError("Contrato", id);
     }
+    if (current.user_id !== userId) {
+      throw new NotFoundError("Contrato", id);
+    }
 
     if (current.status === "ACTIVE" || current.status === "COMPLETED") {
       throw new BusinessRuleViolationError(
@@ -143,6 +146,14 @@ export class ContractService {
       throw new NotFoundError("Contrato", id);
     }
 
+    // Se o contrato pertence a uma Empresa Contratante da plataforma, apenas ela pode assinar
+    if (contract.company_id && contract.company_id !== userId) {
+      throw new BusinessRuleViolationError(
+        "ONLY_CONTRACTING_COMPANY_CAN_SIGN",
+        "Apenas a Empresa Contratante vinculada pode efetuar o aceite digital deste contrato."
+      );
+    }
+
     if (contract.status !== "PENDING_SIGNATURE") {
       throw new BusinessRuleViolationError(
         "INVALID_CONTRACT_STATUS",
@@ -170,7 +181,7 @@ export class ContractService {
       signature_hash: signatureHash,
     };
 
-    const updated = await this.contractRepo.update(id, userId, acceptedData);
+    const updated = await this.contractRepo.update(id, contract.user_id, acceptedData);
     if (!updated) {
       throw new NotFoundError("Contrato", id);
     }
@@ -185,7 +196,7 @@ export class ContractService {
     }
 
     const contract = await this.contractRepo.findById(id, userId);
-    if (!contract) {
+    if (!contract || contract.user_id !== userId) {
       throw new NotFoundError("Contrato", id);
     }
 

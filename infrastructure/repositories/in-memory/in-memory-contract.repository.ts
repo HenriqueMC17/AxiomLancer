@@ -7,8 +7,22 @@ export class InMemoryContractRepository implements IContractRepository {
     return Database.listContracts(userId);
   }
 
+  public async listByCompany(companyId: string): Promise<Contract[]> {
+    return Database.getState().contracts.filter((c) => c.company_id === companyId);
+  }
+
   public async findById(id: string, userId: string): Promise<Contract | null> {
-    return Database.findContract(id, userId);
+    const found = Database.findContract(id, userId);
+    if (found) return found;
+    const companyContract = Database.getState().contracts.find(
+      (c) => c.id === id && c.company_id === userId
+    );
+    return companyContract ? { ...companyContract } : null;
+  }
+
+  public async findByIdGlobal(id: string): Promise<Contract | null> {
+    const found = Database.getState().contracts.find((c) => c.id === id);
+    return found ? { ...found } : null;
   }
 
   public async create(contract: Contract): Promise<Contract> {

@@ -4,6 +4,6 @@
 }
 
 export interface IPanicRepository {
-  getStatus(): Promise<boolean>;
-  setPanicState(paused: boolean): Promise<PanicStateResult>;
+  getStatus(userId?: string): Promise<boolean>;
+  setPanicState(paused: boolean, userId?: string): Promise<PanicStateResult>;
 }

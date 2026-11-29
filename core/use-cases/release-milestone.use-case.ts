@@ -33,7 +33,7 @@ export class ReleaseMilestoneUseCase {
   ) {}
 
   public async execute(input: ReleaseMilestoneInput): Promise<ReleaseMilestoneResult> {
-    // 1. Validacao do Contrato e Tenant
+    // 1. Validacao do Contrato e Tenant (aceita tanto freelancer quanto empresa contratante vinculada)
     const contract = await this.contractRepo.findById(input.contractId, input.userId);
     if (!contract) {
       throw new NotFoundError("Contrato", input.contractId);
@@ -73,6 +73,8 @@ export class ReleaseMilestoneUseCase {
     const updatedMilestone = await this.escrowRepo.update(milestone.id, {
       status: "RELEASED",
       release_date: releaseDate,
+      tax_provisioned: virtualSafeRetention,
+      net_disbursed: netDisbursed,
     });
 
     if (!updatedMilestone) {

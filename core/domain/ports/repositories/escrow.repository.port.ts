@@ -6,6 +6,7 @@
  */
 export interface IEscrowRepository {
   listByContract(contractId: string): Promise<MilestoneEscrow[]>;
+  listByParticipant?(userId: string): Promise<MilestoneEscrow[]>;
   listAll(): Promise<MilestoneEscrow[]>;
   findById(id: string): Promise<MilestoneEscrow | null>;
   create(milestone: MilestoneEscrow): Promise<MilestoneEscrow>;

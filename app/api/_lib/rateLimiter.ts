@@ -10,7 +10,8 @@ interface RateLimitEntry {
 }
 
 const WINDOW_MS = 15 * 60 * 1000; // 15 minutos
-const MAX_ATTEMPTS = 5;
+// Em desenvolvimento, aumenta o limite para evitar bloqueio acidental por IP "unknown"
+const MAX_ATTEMPTS = process.env.NODE_ENV === "production" ? 5 : 50;
 
 const store = new Map<string, RateLimitEntry>();
 

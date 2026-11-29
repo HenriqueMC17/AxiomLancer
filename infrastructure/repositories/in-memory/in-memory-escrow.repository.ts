@@ -12,6 +12,12 @@ export class InMemoryEscrowRepository implements IEscrowRepository {
     return Array.from(this.milestones.values()).filter((m) => m.contract_id === contractId);
   }
 
+  public async listByParticipant(userId: string): Promise<MilestoneEscrow[]> {
+    return Array.from(this.milestones.values()).filter(
+      (m) => m.freelancer_id === userId || m.company_id === userId
+    );
+  }
+
   public async listAll(): Promise<MilestoneEscrow[]> {
     return Array.from(this.milestones.values());
   }
