@@ -26,6 +26,9 @@ export interface SessionPayload {
   email: string;
   name: string;
   plan: string;
+  /** Role do usuário autenticado — nunca confiar no cliente (Zero Trust) */
+  role: "FREELANCER" | "CONTRATANTE";
+  companyName?: string;
 }
 
 export class AuthService {

@@ -1,9 +1,6 @@
 ﻿import { withAuth } from "@/app/api/_lib/withAuth";
-import { ContractService } from "@/core/services/contract.service";
-import { InMemoryContractRepository } from "@/infrastructure/repositories/in-memory/in-memory-contract.repository";
+import { contractService } from "@/lib/repositories";
 import { ApiResponse } from "@/lib/api-response";
-
-const service = new ContractService(new InMemoryContractRepository());
 
 function extractContractIdFallback(url: string): string {
   const parts = url.split("?")[0].split("/");
@@ -12,7 +9,8 @@ function extractContractIdFallback(url: string): string {
 
 /**
  * POST /api/contracts/[id]/accept
- * Registra o aceite digital do contrato pelo cliente de forma imutavel.
+ * Registra o aceite digital do contrato de forma imutavel.
+ * Contratos vinculados a Empresa Contratante so podem ser assinados pela empresa proprietaria.
  */
 export const POST = withAuth<{ id: string }>(async (req, { session, params }) => {
   const contractId = params?.id || extractContractIdFallback(req.url);
@@ -21,8 +19,9 @@ export const POST = withAuth<{ id: string }>(async (req, { session, params }) =>
 
   try {
     const body = await req.json();
-    const accepted = await service.accept(contractId, session.userId, body, clientIp);
+    const accepted = await contractService.accept(contractId, session.userId, body, clientIp);
     return ApiResponse.ok({
+      ok: true,
       success: true,
       message: "Contrato aceito digitalmente com sucesso.",
       contract: accepted,

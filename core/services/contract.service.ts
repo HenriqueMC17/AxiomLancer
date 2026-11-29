@@ -33,6 +33,16 @@ export class ContractService {
     return this.contractRepo.listByUser(userId);
   }
 
+  public async listByCompany(companyId: string): Promise<Contract[]> {
+    if (!companyId || companyId.trim() === "") {
+      throw new ValidationError("Identificador da empresa obrigatorio");
+    }
+    if (!this.contractRepo.listByCompany) {
+      return [];
+    }
+    return this.contractRepo.listByCompany(companyId);
+  }
+
   public async getById(id: string, userId: string): Promise<Contract> {
     if (!id || !userId) {
       throw new ValidationError("ID do contrato e do usuario sao obrigatorios");

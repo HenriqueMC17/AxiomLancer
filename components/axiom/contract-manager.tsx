@@ -419,15 +419,21 @@ export function ContractManager() {
                     </span>
                   </div>
 
-                  {/* Se estiver pendente, exibe botao de aceite */}
-                  {isPending && (
-                    <Button
-                      onClick={() => openAcceptModal(cnt)}
-                      className="w-full bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs gap-1.5 py-1.5 shadow-md shadow-amber-950/50"
-                    >
-                      <FileCheck className="h-3.5 w-3.5" />
-                      Registrar Aceite Digital
-                    </Button>
+                  {/* Contratos gerados via Marketplace aguardam aceite da Empresa; contratos avulsos permitem aceite manual */}
+                  {isPending && cnt.company_id ? (
+                    <div className="p-2.5 rounded-lg border border-amber-500/25 bg-amber-500/10 text-center text-xs text-amber-300 font-medium">
+                      Aguardando Aceite Digital da Empresa Contratante ({cnt.client_name})
+                    </div>
+                  ) : (
+                    isPending && (
+                      <Button
+                        onClick={() => openAcceptModal(cnt)}
+                        className="w-full bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs gap-1.5 py-1.5 shadow-md shadow-amber-950/50"
+                      >
+                        <FileCheck className="h-3.5 w-3.5" />
+                        Registrar Aceite Digital
+                      </Button>
+                    )
                   )}
 
                   {/* Se ja foi aceito, exibe carimbo de auditoria imutavel */}

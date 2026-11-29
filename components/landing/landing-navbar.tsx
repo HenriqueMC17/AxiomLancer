@@ -44,9 +44,9 @@ export function LandingNavbar() {
 
   return (
     <header
-      className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 font-sans ${
+      className={`fixed top-0 left-0 right-0 z-50 transition-colors duration-300 font-sans ${
         scrolled
-          ? "bg-zinc-950/80 backdrop-blur-xl border-b border-zinc-800/80 shadow-2xl shadow-black/40 py-3"
+          ? "bg-[#0D0D0D]/80 backdrop-blur-xl border-b border-white/[0.08] shadow-2xl shadow-black/40 py-3"
           : "bg-transparent py-5"
       }`}
     >
@@ -95,20 +95,29 @@ export function LandingNavbar() {
           </nav>
 
           {/* CTA Group */}
-          <div className="hidden sm:flex items-center gap-3">
+          <div className="hidden sm:flex items-center gap-2.5">
             <Link href="/login">
               <Button
                 variant="ghost"
                 size="sm"
-                className="text-xs text-zinc-300 hover:text-white hover:bg-zinc-800/80 font-medium"
+                className="text-xs text-zinc-300 hover:text-white hover:bg-zinc-800/80 font-medium transition-colors"
               >
                 Entrar
+              </Button>
+            </Link>
+            <Link href="/register">
+              <Button
+                variant="outline"
+                size="sm"
+                className="text-xs border-white/[0.12] bg-[#1A1A1A] hover:bg-[#2D2D2D] text-zinc-200 font-medium transition-colors"
+              >
+                Criar Conta
               </Button>
             </Link>
             <Link href="/dashboard">
               <Button
                 size="sm"
-                className="text-xs font-semibold bg-emerald-500 hover:bg-emerald-400 text-zinc-950 shadow-lg shadow-emerald-500/25 gap-1.5 transition-all hover:scale-[1.02] active:scale-[0.98]"
+                className="text-xs font-semibold bg-emerald-500 hover:bg-emerald-400 text-zinc-950 shadow-lg shadow-emerald-500/25 gap-1.5 transition-colors"
               >
                 <LayoutDashboard className="h-3.5 w-3.5" />
                 Acessar Plataforma
@@ -154,6 +163,11 @@ export function LandingNavbar() {
               <Link href="/login" onClick={() => setMobileMenuOpen(false)}>
                 <Button variant="outline" className="w-full text-xs border-zinc-800 text-zinc-200">
                   Entrar na Conta
+                </Button>
+              </Link>
+              <Link href="/register" onClick={() => setMobileMenuOpen(false)}>
+                <Button variant="outline" className="w-full text-xs border-emerald-500/40 text-emerald-300">
+                  Criar Conta (Freelancer ou Empresa)
                 </Button>
               </Link>
               <Link href="/dashboard" onClick={() => setMobileMenuOpen(false)}>

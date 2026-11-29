@@ -13,6 +13,8 @@
   Contract,
   Project,
   UserProfile,
+  Demand,
+  Proposal,
 } from "../core/domain/types";
 
 export interface DatabaseState {
@@ -30,15 +32,20 @@ export interface DatabaseState {
   cycleEvaluations: CycleEvaluation[];
   projects: Project[];
   contracts: Contract[];
+  demands: Demand[];
+  proposals: Proposal[];
   accountBalance: number;
 }
 
-// Estado singleton em memória (persiste durante a sessão do servidor Next.js)
-const globalState: DatabaseState = {
+// Estado singleton em memoria (compartilhado via globalThis entre route handlers e HMR do Next.js)
+const initialState: DatabaseState = {
   user: {
     id: "usr_7keys_001",
     name: "Henrique Monteiro (7Keys Studio)",
     email: "henrique@7keys.dev",
+    role: "FREELANCER",
+    specialty: "Lead Software Architect & FinTech Engineer",
+    pix_key: "pix@7keys.dev",
     billing_paused: false,
     current_score: 4.95,
     created_at: "2026-01-15T00:00:00Z",
@@ -403,29 +410,84 @@ const globalState: DatabaseState = {
     {
       id: "ms_001",
       contract_id: "cnt_01",
+      freelancer_id: "usr_7keys_001",
+      contract_title: "Desenvolvimento de Motor de Cobranca Autonoma & Split Tributario",
+      client_name: "Acme Corp Dev Lab",
       title: "Entrega do Core Engine (Arquitetura DDD & decimal.js)",
       amount: 4500.0,
-      status: "APPROVED",
+      status: "RELEASED",
       deliverable_url: "https://github.com/7Keys/axiomlancer-core",
       release_date: "2026-10-18T14:00:00Z",
+      tax_provisioned: 270.0,
+      net_disbursed: 4230.0,
     },
     {
       id: "ms_002",
       contract_id: "cnt_01",
-      title: "Deploy Vercel Edge & Testes de Latência do Panic Button (<12ms)",
+      freelancer_id: "usr_7keys_001",
+      contract_title: "Desenvolvimento de Motor de Cobranca Autonoma & Split Tributario",
+      client_name: "Acme Corp Dev Lab",
+      title: "Deploy Vercel Edge & Testes de Latencia do Panic Button (<12ms)",
       amount: 4000.0,
       status: "LOCKED",
     },
   ],
+  demands: [],
+  proposals: [],
 };
 
+declare global {
+  // eslint-disable-next-line no-var
+  var __axiomDbState: DatabaseState | undefined;
+}
+
+const globalState: DatabaseState =
+  globalThis.__axiomDbState ?? (globalThis.__axiomDbState = initialState);
+
+declare global {
+  // eslint-disable-next-line no-var
+  var __axiomUserProfiles: Map<string, UserProfile> | undefined;
+}
+
+const userProfilesStore: Map<string, UserProfile> =
+  globalThis.__axiomUserProfiles ?? (globalThis.__axiomUserProfiles = new Map());
+
 export class Database {
-  public static getProfile(_userId?: string): UserProfile {
-    return globalState.profile;
+  public static getProfile(userId?: string, fallback?: { name?: string; email?: string; specialty?: string; pix_key?: string; company_name?: string }): UserProfile {
+    if (!userId || userId === globalState.user.id) {
+      return globalState.profile;
+    }
+    const existing = userProfilesStore.get(userId);
+    if (existing) return existing;
+
+    const parts = (fallback?.name ?? "Usuario").trim().split(/\s+/);
+    const firstName = parts[0] || "Usuario";
+    const lastName = parts.slice(1).join(" ") || "";
+
+    const blankProfile: UserProfile = {
+      user_id: userId,
+      first_name: firstName,
+      last_name: lastName,
+      social_name: fallback?.name ?? firstName,
+      email: fallback?.email ?? "",
+      phone: "",
+      specialty: fallback?.specialty,
+      pix_key: fallback?.pix_key,
+      company_name: fallback?.company_name,
+      overall_score: 5.0,
+    };
+    userProfilesStore.set(userId, blankProfile);
+    return blankProfile;
   }
 
   public static updateProfile(userIdOrData: string | Partial<UserProfile>, maybeData?: Partial<UserProfile>): UserProfile {
-    const data = typeof userIdOrData === 'string' ? (maybeData ?? {}) : userIdOrData;
+    if (typeof userIdOrData === "string" && userIdOrData !== globalState.user.id) {
+      const current = Database.getProfile(userIdOrData);
+      const updated = { ...current, ...(maybeData ?? {}), user_id: userIdOrData };
+      userProfilesStore.set(userIdOrData, updated);
+      return updated;
+    }
+    const data = typeof userIdOrData === "string" ? (maybeData ?? {}) : userIdOrData;
     globalState.profile = { ...globalState.profile, ...data };
     if (data.first_name || data.last_name) {
       globalState.user.name = globalState.profile.first_name + " " + globalState.profile.last_name;

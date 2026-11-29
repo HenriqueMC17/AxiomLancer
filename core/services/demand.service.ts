@@ -99,6 +99,11 @@ export class DemandService {
     if (existing.company_id !== companyId) {
       throw new ForbiddenError("Voce nao possui permissao para remover esta demanda.");
     }
+    if (existing.status === "IN_PROGRESS") {
+      throw new ValidationError(
+        "Nao e possivel remover uma demanda com contrato ativo em execucao."
+      );
+    }
     return this.demandRepo.delete(id, companyId);
   }
 }

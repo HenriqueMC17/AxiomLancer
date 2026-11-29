@@ -1,8 +1,9 @@
 ﻿import { z } from "zod";
-import { Database } from "@/lib/db";
 import { withAuth } from "@/app/api/_lib/withAuth";
+import { contractRepo, escrowRepo } from "@/lib/repositories";
 import { ApiResponse } from "@/lib/api-response";
 import { MilestoneEscrow } from "@/core/domain/types";
+import { ForbiddenError, NotFoundError } from "@/core/errors/app-error";
 
 const createMilestoneSchema = z.object({
   title: z.string().min(3, "Titulo deve ter no minimo 3 caracteres"),
@@ -16,12 +17,12 @@ const createMilestoneSchema = z.object({
  */
 export const GET = withAuth<{ id: string }>(async (_req, { session, params }) => {
   try {
-    const contract = Database.findContract(params.id, session.userId);
+    const contract = await contractRepo.findById(params.id, session.userId);
     if (!contract) {
-      return ApiResponse.error(new Error("Contrato nao encontrado"));
+      throw new NotFoundError("Contrato", params.id);
     }
 
-    const milestones = Database.listMilestones(params.id);
+    const milestones = await escrowRepo.listByContract(params.id);
     return ApiResponse.ok({ milestones });
   } catch (err) {
     return ApiResponse.error(err);
@@ -34,9 +35,12 @@ export const GET = withAuth<{ id: string }>(async (_req, { session, params }) =>
  */
 export const POST = withAuth<{ id: string }>(async (req, { session, params }) => {
   try {
-    const contract = Database.findContract(params.id, session.userId);
+    const contract = await contractRepo.findById(params.id, session.userId);
     if (!contract) {
-      return ApiResponse.error(new Error("Contrato nao encontrado"));
+      throw new NotFoundError("Contrato", params.id);
+    }
+    if (contract.user_id !== session.userId && contract.company_id !== session.userId) {
+      throw new ForbiddenError("Voce nao possui acesso a este contrato.");
     }
 
     const body = await req.json();
@@ -46,15 +50,19 @@ export const POST = withAuth<{ id: string }>(async (req, { session, params }) =>
     }
 
     const newMilestone: MilestoneEscrow = {
-      id: `ms_${Date.now()}`,
+      id: `ms_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       contract_id: params.id,
+      freelancer_id: contract.user_id,
+      company_id: contract.company_id,
+      contract_title: contract.title,
+      client_name: contract.client_name,
       title: parsed.data.title,
       amount: parsed.data.amount,
       status: "LOCKED",
       deliverable_url: parsed.data.deliverable_url,
     };
 
-    const saved = Database.createMilestone(newMilestone);
+    const saved = await escrowRepo.create(newMilestone);
     return ApiResponse.ok({ milestone: saved }, 201);
   } catch (err) {
     return ApiResponse.error(err);

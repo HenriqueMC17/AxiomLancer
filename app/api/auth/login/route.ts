@@ -1,33 +1,20 @@
 ﻿import { NextResponse } from "next/server";
-import { z } from "zod";
 import crypto from "crypto";
 import { AuthService } from "@/lib/auth";
+import { verifyPassword } from "@/lib/password";
+import { userRegistry } from "@/lib/user-registry";
+import { loginSchema } from "@/core/domain/schemas";
 import { checkRateLimit, resetRateLimit } from "@/app/api/_lib/rateLimiter";
 import { logger } from "@/lib/logger";
 import { ApiResponse } from "@/lib/api-response";
 import { AppError, AuthenticationError } from "@/core/errors/app-error";
 
-/**
- * Obtem as configuracoes de autenticacao de forma segura.
- * Falha rapido (Fail Fast) e sem segredos hardcoded (Zero Secrets Policy - Secure by Design).
- */
-function getAuthConfig() {
+function getAdminSeedConfig() {
   const adminEmail = process.env.ADMIN_EMAIL;
   const adminPassword = process.env.ADMIN_PASSWORD;
 
   if (!adminEmail || !adminPassword) {
-    logger.error("AUTH_MISCONFIGURED", {
-      reason: "ADMIN_EMAIL e ADMIN_PASSWORD devem ser fornecidos via variaveis de ambiente (Zero Secrets Policy).",
-    });
-    throw new AppError(
-      "AUTH_CONFIG_ERROR",
-      "Configuracao de credenciais administrativas ausente no ambiente do servidor.",
-      500,
-      {
-        expected: "Variaveis de ambiente ADMIN_EMAIL e ADMIN_PASSWORD configuradas.",
-        suggestion: "Configure as variaveis necessarias no arquivo de ambiente (.env.local ou producao).",
-      }
-    );
+    return null;
   }
 
   return {
@@ -38,19 +25,11 @@ function getAuthConfig() {
   };
 }
 
-/**
- * Comparacao de strings em tempo constante para protecao contra Timing Attacks.
- */
 function timingSafeCheck(input: string, target: string): boolean {
   const hashInput = crypto.createHash("sha256").update(input).digest();
   const hashTarget = crypto.createHash("sha256").update(target).digest();
   return crypto.timingSafeEqual(hashInput, hashTarget);
 }
-
-const LoginSchema = z.object({
-  email: z.string().email("Formato de email invalido"),
-  password: z.string().min(6, "A senha deve ter no minimo 6 caracteres"),
-});
 
 export async function POST(request: Request) {
   const ip =
@@ -65,10 +44,7 @@ export async function POST(request: Request) {
       {
         error: "RATE_LIMIT_EXCEEDED",
         message: `Muitas tentativas de login. Tente novamente em ${Math.ceil((rateLimit.retryAfterSeconds ?? 60) / 60)} minuto(s).`,
-        context: {
-          retry_after_seconds: rateLimit.retryAfterSeconds,
-          limit: 5,
-        },
+        context: { retry_after_seconds: rateLimit.retryAfterSeconds, limit: 5 },
         timestamp: new Date().toISOString(),
       },
       {
@@ -84,39 +60,107 @@ export async function POST(request: Request) {
 
   try {
     const body = await request.json();
-    const parsed = LoginSchema.safeParse(body);
+    const parsed = loginSchema.safeParse(body);
     if (!parsed.success) {
       return ApiResponse.error(parsed.error);
     }
+
     const { email, password } = parsed.data;
+    const normalizedEmail = email.trim().toLowerCase();
 
-    const authConfig = getAuthConfig();
+    // 1. Verificar usuarios cadastrados no registry (/register)
+    const registeredUser = await userRegistry.findAuthByEmail(normalizedEmail);
+    if (registeredUser) {
+      const passwordOk = await verifyPassword(password, registeredUser.password_hash);
+      if (!passwordOk) {
+        logger.warn("AUTH_FAILED", { ip, email: normalizedEmail });
+        return ApiResponse.error(new AuthenticationError("Credenciais invalidas."));
+      }
 
-    const emailMatches = timingSafeCheck(email.toLowerCase(), authConfig.adminEmail.toLowerCase());
-    const passwordMatches = timingSafeCheck(password, authConfig.adminPassword);
+      resetRateLimit(ip);
+      logger.info("AUTH_SUCCESS", {
+        userId: registeredUser.id,
+        email: registeredUser.email,
+        role: registeredUser.role,
+      });
+
+      const token = await AuthService.createToken({
+        userId: registeredUser.id,
+        email: registeredUser.email,
+        name: registeredUser.name,
+        plan: "core",
+        role: registeredUser.role,
+        companyName: registeredUser.company_name,
+      });
+
+      const redirect =
+        registeredUser.role === "CONTRATANTE" ? "/dashboard/empresa" : "/dashboard/freelancer";
+
+      const response = ApiResponse.ok({
+        ok: true,
+        user: {
+          id: registeredUser.id,
+          name: registeredUser.name,
+          email: registeredUser.email,
+          role: registeredUser.role,
+          company_name: registeredUser.company_name,
+        },
+        redirect,
+      });
+      response.cookies.set("axiom_session", token, AuthService.getCookieOptions());
+      return response;
+    }
+
+    // 2. Verificar seed administrativo via variaveis de ambiente (Zero Secrets Policy)
+    const adminConfig = getAdminSeedConfig();
+    if (!adminConfig) {
+      logger.error("AUTH_MISCONFIGURED", {
+        reason: "ADMIN_EMAIL e ADMIN_PASSWORD ausentes e usuario nao encontrado no registry.",
+      });
+      throw new AppError(
+        "AUTH_CONFIG_ERROR",
+        "Configuracao de credenciais administrativas ausente no ambiente do servidor.",
+        500,
+        {
+          expected: "Variaveis de ambiente ADMIN_EMAIL e ADMIN_PASSWORD configuradas.",
+          suggestion: "Configure .env.local ou crie uma nova conta em /register.",
+        }
+      );
+    }
+
+    const emailMatches = timingSafeCheck(normalizedEmail, adminConfig.adminEmail.toLowerCase());
+    const passwordMatches = timingSafeCheck(password, adminConfig.adminPassword);
 
     if (!emailMatches || !passwordMatches) {
-      logger.warn("AUTH_FAILED", { ip, email });
+      logger.warn("AUTH_FAILED", { ip, email: normalizedEmail });
       return ApiResponse.error(new AuthenticationError("Credenciais invalidas."));
     }
 
-    // Login bem-sucedido -- reseta o contador de tentativas
     resetRateLimit(ip);
-    logger.info("AUTH_SUCCESS", { userId: authConfig.adminId, email: authConfig.adminEmail });
+    logger.info("AUTH_SUCCESS", {
+      userId: adminConfig.adminId,
+      email: adminConfig.adminEmail,
+      role: "FREELANCER",
+    });
 
-    // AuthService e o UNICO ponto de geracao de JWT
     const token = await AuthService.createToken({
-      userId: authConfig.adminId,
-      email: authConfig.adminEmail,
-      name: authConfig.adminName,
+      userId: adminConfig.adminId,
+      email: adminConfig.adminEmail,
+      name: adminConfig.adminName,
       plan: "core",
+      role: "FREELANCER",
     });
 
     const response = ApiResponse.ok({
       ok: true,
-      user: { name: authConfig.adminName, email: authConfig.adminEmail },
+      user: {
+        id: adminConfig.adminId,
+        name: adminConfig.adminName,
+        email: adminConfig.adminEmail,
+        role: "FREELANCER",
+      },
+      redirect: "/dashboard/freelancer",
     });
-
     response.cookies.set("axiom_session", token, AuthService.getCookieOptions());
     return response;
   } catch (err) {

@@ -29,9 +29,10 @@ export const GET = withAuth(async (req, { session }) => {
     const userInvoices = state.invoices.filter((i) => i.user_id === session.userId);
     const userExpenses = state.expenses.filter((e) => e.user_id === session.userId);
     const userClients = state.clients.filter((c) => c.user_id === session.userId);
+    const initialBalance = session.userId === state.user.id ? state.accountBalance : 0;
 
     const result = PredictiveCashflowService.generateProjection(
-      state.accountBalance,
+      initialBalance,
       userInvoices,
       userExpenses,
       userClients,

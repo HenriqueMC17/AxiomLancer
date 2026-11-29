@@ -1,17 +1,18 @@
-﻿import { withAuth } from "@/app/api/_lib/withAuth";
-import { ContractService } from "@/core/services/contract.service";
-import { InMemoryContractRepository } from "@/infrastructure/repositories/in-memory/in-memory-contract.repository";
+﻿import { withAuth, withRole } from "@/app/api/_lib/withAuth";
+import { contractService } from "@/lib/repositories";
 import { ApiResponse } from "@/lib/api-response";
-
-const service = new ContractService(new InMemoryContractRepository());
 
 /**
  * GET /api/contracts
- * Lista os contratos vinculados ao freelancer autenticado.
+ * - CONTRATANTE: lista contratos onde a empresa e a parte contratante.
+ * - FREELANCER: lista contratos do freelancer autenticado.
  */
 export const GET = withAuth(async (_req, { session }) => {
   try {
-    const contracts = await service.listByUser(session.userId);
+    const contracts =
+      session.role === "CONTRATANTE"
+        ? await contractService.listByCompany(session.userId)
+        : await contractService.listByUser(session.userId);
     return ApiResponse.ok({ contracts });
   } catch (err: unknown) {
     return ApiResponse.error(err);
@@ -20,12 +21,12 @@ export const GET = withAuth(async (_req, { session }) => {
 
 /**
  * POST /api/contracts
- * Emite novo contrato de prestacao de servicos com calculo decimal.js.
+ * Emite novo contrato de prestacao de servicos com calculo decimal.js (perfil Freelancer).
  */
-export const POST = withAuth(async (req, { session }) => {
+export const POST = withRole(["FREELANCER"], async (req, { session }) => {
   try {
     const body = await req.json();
-    const created = await service.create(session.userId, body);
+    const created = await contractService.create(session.userId, body);
     return ApiResponse.ok({ contract: created }, 201);
   } catch (err: unknown) {
     return ApiResponse.error(err);

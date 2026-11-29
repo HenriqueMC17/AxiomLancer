@@ -87,6 +87,9 @@
     @apply border-border;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-[#0D0D0D] text-foreground font-sans antialiased;
+  }
+  table {
+    font-variant-numeric: tabular-nums;
   }
 }

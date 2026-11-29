@@ -1,6 +1,6 @@
 ﻿import { Database } from "@/lib/db";
 import { recoverInvoiceSchema } from "@/core/domain/schemas";
-import { withAuth } from "@/app/api/_lib/withAuth";
+import { withRole } from "@/app/api/_lib/withAuth";
 import { logger } from "@/lib/logger";
 import { ApiResponse } from "@/lib/api-response";
 import { NotFoundError } from "@/core/errors/app-error";
@@ -8,9 +8,9 @@ import { NotFoundError } from "@/core/errors/app-error";
 /**
  * POST /api/invoices/[id]/recover
  * Executa a recuperacao de fatura em atraso pelo Motor de Cobranca com retencao de Take Rate.
- * Zero Trust: Verificacao estrita de posse (BOLA protection) via session.userId.
+ * Zero Trust: Verificacao estrita de role FREELANCER e posse (BOLA protection) via session.userId.
  */
-export const POST = withAuth(async (req, { session, params }) => {
+export const POST = withRole(["FREELANCER"], async (req, { session, params }) => {
   try {
     const url = new URL(req.url);
     const segments = url.pathname.split("/");

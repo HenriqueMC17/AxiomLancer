@@ -1,14 +1,14 @@
 ﻿import { togglePanicSchema } from "@/core/domain/schemas";
 import { TogglePanicModeUseCase } from "@/core/use-cases/toggle-panic-mode.use-case";
 import { InMemoryPanicRepository } from "@/infrastructure/repositories/in-memory/in-memory-panic.repository";
-import { withAuth } from "@/app/api/_lib/withAuth";
+import { withRole } from "@/app/api/_lib/withAuth";
 import { ApiResponse } from "@/lib/api-response";
 import { logger } from "@/lib/logger";
 
 const panicRepo = new InMemoryPanicRepository();
 const togglePanicUseCase = new TogglePanicModeUseCase(panicRepo);
 
-export const GET = withAuth(async () => {
+export const GET = withRole(["FREELANCER"], async () => {
   try {
     const isPaused = await panicRepo.getStatus();
     return ApiResponse.ok({
@@ -20,7 +20,7 @@ export const GET = withAuth(async () => {
   }
 });
 
-export const POST = withAuth(async (req) => {
+export const POST = withRole(["FREELANCER"], async (req) => {
   try {
     const body = await req.json();
     const validated = togglePanicSchema.parse(body);
